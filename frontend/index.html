@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Draw - AI 对话 & 绘画调试面板</title>
+    <style>
+        /* ========================================
+           CSS 变量 & 全局样式
+           ======================================== */
+        :root {
+            --bg: #0f172a;
+            --bg-card: #1e293b;
+            --bg-input: #334155;
+            --border: #475569;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #7dd3fc;
+            --success: #34d399;
+            --error: #f87171;
+            --tab-active: #38bdf8;
+            --tab-inactive: #64748b;
+            --radius: 12px;
+            --shadow: 0 4px 24px rgba(0,0,0,0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* ========================================
+           主容器
+           ======================================== */
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: var(--bg-card);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+        }
+
+        /* ========================================
+           头部
+           ======================================== */
+        .header {
+            background: linear-gradient(135deg, #1e3a5f 0%, #0ea5e9 100%);
+            padding: 24px 32px;
+            text-align: center;
+        }
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .header p {
+            font-size: 14px;
+            color: #bae6fd;
+            margin-top: 6px;
+        }
+
+        /* ========================================
+           Tab 切换栏
+           ======================================== */
+        .tabs {
+            display: flex;
+            border-bottom: 2px solid var(--border);
+        }
+        .tab {
+            flex: 1;
+            padding: 16px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--tab-inactive);
+            transition: all 0.2s;
+            border-bottom: 3px solid transparent;
+            user-select: none;
+        }
+        .tab:hover {
+            color: var(--text);
+            background: rgba(255,255,255,0.03);
+        }
+        .tab.active {
+            color: var(--tab-active);
+            border-bottom-color: var(--tab-active);
+        }
+
+        /* ========================================
+           Tab 内容区
+           ======================================== */
+        .tab-content {
+            display: none;
+            padding: 24px 32px;
+        }
+        .tab-content.active {
+            display: block;
+        }
+
+        /* ========================================
+           表单控件
+           ======================================== */
+        .form-group {
+            margin-bottom: 20px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--bg-input);
+            color: var(--text);
+            font-size: 15px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            resize: vertical;
+        }
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15);
+        }
+        .form-group textarea {
+            min-height: 100px;
+            font-family: inherit;
+        }
+        .form-row {
+            display: flex;
+            gap: 16px;
+        }
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        /* ========================================
+           按钮
+           ======================================== */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 12px 28px;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #fff;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #0284c7, #0ea5e9);
+            transform: translateY(-1px);
+        }
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .btn-secondary {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+        }
+        .btn-secondary:hover {
+            background: var(--border);
+        }
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        /* ========================================
+           结果展示区
+           ======================================== */
+        .result-area {
+            margin-top: 24px;
+            padding: 20px;
+            background: var(--bg);
+            border-radius: var(--radius);
+            border: 1px solid var(--border);
+            min-height: 60px;
+            position: relative;
+        }
+        .result-area h3 {
+            font-size: 13px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+        }
+
+        /* 图片结果 */
+        .image-result img {
+            max-width: 100%;
+            border-radius: 8px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+        }
+        .image-result .image-info {
+            margin-top: 12px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        .image-result .image-info a {
+            color: var(--accent);
+            word-break: break-all;
+        }
+
+        /* 聊天结果 */
+        .chat-message {
+            padding: 14px 18px;
+            border-radius: var(--radius);
+            margin-bottom: 12px;
+            font-size: 15px;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .chat-message.user {
+            background: rgba(56, 189, 248, 0.1);
+            border-left: 3px solid var(--accent);
+        }
+        .chat-message.assistant {
+            background: rgba(52, 211, 153, 0.08);
+            border-left: 3px solid var(--success);
+        }
+        .chat-message .role {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 6px;
+            color: var(--text-muted);
+        }
+
+        /* Loading 动画 */
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .loading-text {
+            text-align: center;
+            color: var(--text-muted);
+            padding: 20px;
+        }
+
+        /* 错误消息 */
+        .error-msg {
+            padding: 14px 18px;
+            background: rgba(248, 113, 113, 0.1);
+            border-left: 3px solid var(--error);
+            border-radius: var(--radius);
+            color: var(--error);
+            font-size: 14px;
+        }
+
+        /* 提示词快捷按钮 */
+        .prompt-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        .prompt-chip {
+            padding: 6px 14px;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            background: var(--bg-input);
+            color: var(--text-muted);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .prompt-chip:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .container {
+                margin: 0;
+                border-radius: 0;
+            }
+            .tab-content {
+                padding: 20px 16px;
+            }
+            .form-row {
+                flex-direction: column;
+                gap: 0;
+            }
+            .header {
+                padding: 18px 16px;
+            }
+            .header h1 {
+                font-size: 22px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- ====== 头部 ====== -->
+    <div class="header">
+        <h1>🎨 Draw 调试面板</h1>
+        <p>AI 对话 & 图片生成 | Spring AI + DeepSeek + SiliconFlow</p>
+    </div>
+
+    <!-- ====== Tab 切换 ====== -->
+    <div class="tabs">
+        <div class="tab active" data-tab="chat">💬 AI 对话</div>
+        <div class="tab" data-tab="image">🖼️ AI 绘画</div>
+        <div class="tab" data-tab="models">📋 模型列表</div>
+    </div>
+
+    <!-- ========================================
+         Tab 1：AI 对话
+         ======================================== -->
+    <div class="tab-content active" id="tab-chat">
+        <div class="form-group">
+            <label>会话 ID</label>
+            <input type="text" id="conversationId" value="test-user-001"
+                   placeholder="用于区分不同用户/会话，保持对话记忆">
+        </div>
+
+        <div class="form-group">
+            <label>消息内容</label>
+            <textarea id="chatMessage" placeholder="输入你想说的话，例如：请帮我解答一道化学题..."></textarea>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-primary" id="btnChat" onclick="sendChat()">
+                📨 发送消息
+            </button>
+            <button class="btn btn-secondary" onclick="clearChat()">
+                🗑️ 清空对话
+            </button>
+        </div>
+
+        <div class="result-area" id="chatResult">
+            <h3>💬 对话记录</h3>
+            <div id="chatMessages" style="max-height: 500px; overflow-y: auto;">
+                <p style="color: var(--text-muted); text-align: center; padding: 20px;">
+                    👋 开始和章鱼哥对话吧！
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================
+         Tab 2：AI 绘画
+         ======================================== -->
+    <div class="tab-content" id="tab-image">
+        <div class="form-group">
+            <label>图片描述（Prompt）</label>
+            <div class="prompt-chips" id="promptChips">
+                <span class="prompt-chip" onclick="setChip(this)">一只戴墨镜的橘猫在冲浪，日落海滩，写实风格</span>
+                <span class="prompt-chip" onclick="setChip(this)">赛博朋克风格的未来城市，霓虹灯，雨天夜晚</span>
+                <span class="prompt-chip" onclick="setChip(this)">一个卡通宇航员在月球上种花，可爱风格</span>
+                <span class="prompt-chip" onclick="setChip(this)">中国水墨画风格，竹林中两只熊猫</span>
+            </div>
+            <textarea id="imagePrompt"
+                      placeholder="描述你想要生成的图片，支持中文。例如：一只可爱的柴犬穿着和服在樱花树下"></textarea>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>模型选择</label>
+                <select id="imageModel">
+                    <option value="">默认模型（application.yaml 配置）</option>
+                    <option value="black-forest-labs/FLUX.1-schnell">FLUX.1 schnell - 快速版</option>
+                    <option value="black-forest-labs/FLUX.1-pro">FLUX.1 pro - 旗舰版</option>
+                    <option value="black-forest-labs/FLUX.1-dev">FLUX.1 dev - 开发版（最便宜）</option>
+                    <option value="Tongyi-MAI/Z-Image-Turbo">Z-Image-Turbo - 中文文字渲染强</option>
+                    <option value="Qwen/Qwen-Image">Qwen-Image - 千问图像</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>图片尺寸</label>
+                <select id="imageSize">
+                    <option value="1024x1024">1024 × 1024（正方形）</option>
+                    <option value="1024x768">1024 × 768（横版）</option>
+                    <option value="768x1024">768 × 1024（竖版）</option>
+                    <option value="512x512">512 × 512（小图）</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="btn-group">
+            <button class="btn btn-primary" id="btnGenerate" onclick="generateImage()">
+                🎨 生成图片
+            </button>
+            <button class="btn btn-secondary" onclick="clearImage()">
+                🗑️ 清空结果
+            </button>
+        </div>
+
+        <div class="result-area" id="imageResult">
+            <h3>🖼️ 生成结果</h3>
+            <div id="imageOutput">
+                <p style="color: var(--text-muted); text-align: center; padding: 20px;">
+                    🎨 输入描述，点击"生成图片"开始创作！
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================
+         Tab 3：模型列表
+         ======================================== -->
+    <div class="tab-content" id="tab-models">
+        <div class="btn-group" style="margin-bottom: 20px;">
+            <button class="btn btn-primary" onclick="loadModels()">
+                🔄 加载可用模型
+            </button>
+        </div>
+        <div class="result-area" id="modelsResult">
+            <h3>📋 可用模型</h3>
+            <div id="modelsOutput">
+                <p style="color: var(--text-muted); text-align: center; padding: 20px;">
+                    点击"加载可用模型"查看硅基流动支持的图片生成模型
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================
+     JavaScript 交互逻辑
+     ======================================== -->
+<script>
+    // ==================== 后端 API 基础地址 ====================
+    // 根据你的后端实际端口修改
+    const API_BASE = 'http://localhost:8080';
+
+    // ==================== Tab 切换 ====================
+    document.querySelectorAll('.tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            // 移除所有 active
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            // 激活当前
+            tab.classList.add('active');
+            document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+        });
+    });
+
+    // ==================== 快捷提示词 ====================
+    function setChip(chip) {
+        document.getElementById('imagePrompt').value = chip.textContent.trim();
+    }
+
+    // ==================== AI 对话 ====================
+    async function sendChat() {
+        const conversationId = document.getElementById('conversationId').value.trim();
+        const message = document.getElementById('chatMessage').value.trim();
+
+        if (!conversationId || !message) {
+            alert('请填写会话 ID 和消息内容');
+            return;
+        }
+
+        const btn = document.getElementById('btnChat');
+        const chatMessages = document.getElementById('chatMessages');
+
+        // 显示用户消息
+        appendChatMessage('user', message);
+
+        // 显示加载状态
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> 思考中...';
+
+        try {
+            const url = `${API_BASE}/ai/chat?conversationId=${encodeURIComponent(conversationId)}&message=${encodeURIComponent(message)}`;
+            const response = await fetch(url);
+            const text = await response.text();
+
+            // 显示 AI 回复
+            appendChatMessage('assistant', text);
+
+            // 清空输入框
+            document.getElementById('chatMessage').value = '';
+        } catch (error) {
+            appendChatMessage('error', '请求失败：' + error.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '📨 发送消息';
+        }
+
+        // 滚动到底部
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function appendChatMessage(role, content) {
+        const chatMessages = document.getElementById('chatMessages');
+        // 移除空状态提示
+        const placeholder = chatMessages.querySelector('p');
+        if (placeholder) placeholder.remove();
+
+        const div = document.createElement('div');
+        div.className = `chat-message ${role}`;
+        if (role === 'error') {
+            div.className = 'error-msg';
+            div.textContent = content;
+        } else {
+            div.innerHTML = `<div class="role">${role === 'user' ? '🧑 你' : '🤖 章鱼哥'}</div>${escapeHtml(content)}`;
+        }
+        chatMessages.appendChild(div);
+    }
+
+    function clearChat() {
+        document.getElementById('chatMessages').innerHTML =
+            '<p style="color: var(--text-muted); text-align: center; padding: 20px;">👋 开始和章鱼哥对话吧！</p>';
+    }
+
+    // ==================== AI 绘画 ====================
+    async function generateImage() {
+        const prompt = document.getElementById('imagePrompt').value.trim();
+        const model = document.getElementById('imageModel').value;
+        const size = document.getElementById('imageSize').value;
+        const imageOutput = document.getElementById('imageOutput');
+
+        if (!prompt) {
+            alert('请输入图片描述');
+            return;
+        }
+
+        const btn = document.getElementById('btnGenerate');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span> 生成中（约 3-10 秒）...';
+
+        imageOutput.innerHTML = '<div class="loading-text"><span class="spinner"></span> AI 正在绘制中，请稍候...</div>';
+
+        try {
+            // 构建请求 URL
+            let url = `${API_BASE}/ai/image/generate?prompt=${encodeURIComponent(prompt)}&size=${encodeURIComponent(size)}`;
+            if (model) url += `&model=${encodeURIComponent(model)}`;
+
+            const response = await fetch(url, { method: 'POST' });
+
+            if (!response.ok) {
+                const errText = await response.text();
+                throw new Error(`HTTP ${response.status}: ${errText}`);
+            }
+
+            const data = await response.json();
+
+            // 渲染结果
+            let html = '<div class="image-result">';
+
+            // 优先显示 URL
+            if (data.url) {
+                html += `<img src="${data.url}" alt="${escapeHtml(prompt)}" onerror="this.onerror=null; this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22400%22><rect fill=%22%23334155%22 width=%22400%22 height=%22400%22/><text fill=%22%2394a3b8%22 x=%22200%22 y=%22200%22 text-anchor=%22middle%22 dy=%22.3em%22 font-size=%2216%22>图片加载失败</text></svg>'">`;
+                html += '<div class="image-info">';
+                html += `<div>📎 <a href="${data.url}" target="_blank">${data.url}</a></div>`;
+            }
+
+            // 如果有 Base64 数据
+            if (data.b64Json) {
+                html += `<img src="data:image/png;base64,${data.b64Json}" alt="${escapeHtml(prompt)}" style="margin-top:12px;">`;
+            }
+
+            html += `<div>📝 Prompt: ${escapeHtml(data.prompt || prompt)}</div>`;
+            html += `<div>🧠 模型: ${escapeHtml(data.model || 'default')}</div>`;
+            html += '</div></div>';
+
+            imageOutput.innerHTML = html;
+        } catch (error) {
+            imageOutput.innerHTML = `<div class="error-msg">❌ 生成失败：${escapeHtml(error.message)}</div>`;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '🎨 生成图片';
+        }
+    }
+
+    function clearImage() {
+        document.getElementById('imageOutput').innerHTML =
+            '<p style="color: var(--text-muted); text-align: center; padding: 20px;">🎨 输入描述，点击"生成图片"开始创作！</p>';
+    }
+
+    // ==================== 模型列表 ====================
+    async function loadModels() {
+        const modelsOutput = document.getElementById('modelsOutput');
+        modelsOutput.innerHTML = '<div class="loading-text"><span class="spinner"></span> 加载中...</div>';
+
+        try {
+            const response = await fetch(`${API_BASE}/ai/image/models`);
+            const data = await response.json();
+
+            if (data.models && data.models.length > 0) {
+                let html = '<div style="display:flex;flex-direction:column;gap:12px;">';
+                data.models.forEach((m, i) => {
+                    html += `
+                        <div style="padding:14px 18px;background:var(--bg-input);border-radius:var(--radius);border:1px solid var(--border);">
+                            <div style="font-weight:600;font-size:15px;">${i+1}. ${escapeHtml(m.name)}</div>
+                            <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">
+                                💰 ${escapeHtml(m.price)} &nbsp;|&nbsp; 📝 ${escapeHtml(m.desc)}
+                            </div>
+                        </div>`;
+                });
+                html += '</div>';
+                modelsOutput.innerHTML = html;
+            } else {
+                modelsOutput.innerHTML = '<p style="color: var(--text-muted);">暂无模型数据</p>';
+            }
+        } catch (error) {
+            modelsOutput.innerHTML = `<div class="error-msg">❌ 加载失败：${escapeHtml(error.message)}</div>`;
+        }
+    }
+
+    // ==================== 工具函数 ====================
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    // ==================== 键盘快捷键 ====================
+    document.addEventListener('keydown', (e) => {
+        // Ctrl+Enter 发送聊天消息
+        if (e.ctrlKey && e.key === 'Enter') {
+            const activeTab = document.querySelector('.tab.active');
+            if (activeTab && activeTab.dataset.tab === 'chat') {
+                sendChat();
+            } else if (activeTab && activeTab.dataset.tab === 'image') {
+                generateImage();
+            }
+        }
+    });
+</script>
+</body>
+</html>

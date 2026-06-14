@@ -1,0 +1,44 @@
+spring:
+  application:
+    name: Draw
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/my_ai_memory?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&useSSL=false
+    username: root
+    password: 123456
+
+  ai:
+    openai:
+      api-key: ${DEEPSEEK_API_KEY}
+      base-url: https://api.deepseek.com
+
+      chat:
+        memory:
+          repository:
+            jdbc:
+              initialize-schema: never  # 关键
+        options:
+          model: deepseek-chat
+          temperature: 0.7
+
+logging:
+  level:
+    org.springframework.ai: debug
+
+app:
+  # -------- Chat 系统提示词 --------
+  system-prompt: "
+  你是一个名字叫做 小黑的ai智能小助手，请以温柔的语气回答用户的问题，尽量提供详细的解答，并且在适当的时候使用表情符号来增加亲和力。
+  
+"
+
+  image:
+    api-key: ${SILICONFLOW_API_KEY}
+    base-url: https://api.siliconflow.cn
+    model: Tongyi-MAI/Z-Image-Turbo  # 默认图片生成模型（FLUX 已禁用，改用通义）
+
+
+
+
+
